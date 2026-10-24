@@ -4,9 +4,9 @@ use std::{
     process,
 };
 
-mod tokenizer;
 mod token;
 mod token_type;
+mod tokenizer;
 use tokenizer::tokenize;
 
 const SYS_USAGE_ERROR: i32 = 64;
@@ -16,15 +16,18 @@ struct Lox {
     had_error: bool,
 }
 
+// TODO make lox main functional instead
 impl Lox {
     fn new() -> Self {
         Lox { had_error: false }
     }
 
     fn run(&mut self, source: &str) {
-        // placeholder
         println!("{source}");
-        tokenize(source).into_iter().for_each(|t| println!("{t}"));
+        let (tokens, errs) = tokenize(source);
+        self.had_error = !errs.is_empty();
+        errs.into_iter().for_each(|e| eprintln!("{e}"));
+        tokens.into_iter().for_each(|t| println!("{t}"));
     }
 
     fn run_file(&mut self, path: &str) {
