@@ -27,10 +27,66 @@ fn one_or_two(
     }
 }
 
+fn take_while(s: &str, pred: impl Fn(char) -> bool) -> (&str, &str) {
+    let end = s.find(|c: char| !pred(c)).unwrap_or(s.len());
+    (&s[0..end], &s[end..])
+}
+
+fn uncons(s: &str) -> Option<(char, &str)> {
+    let c = s.chars().next()?;
+    Some((c, &s[c.len_utf8()..]))
+}
+
+fn is_digit(c: char) -> bool {
+    c >= '0' && c <= '9'
+}
+
+fn is_alpha(c: char) -> bool {
+    c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '_'
+}
+
+fn is_alpha_numeric(c: char) -> bool {
+    is_alpha(c) || is_digit(c)
+}
+
+fn number(s: &str) -> (f64, &str) {
+    // before single . (if dot exists)
+    let (int_part, after) = take_while(s, is_digit);
+
+    // how long is the rest
+    let remaining_len = match after.strip_prefix('.') {
+        Some(f) if f.starts_with(is_digit) => 1 + take_while(f, is_digit).0.len(),
+        _ => 0,
+    };
+    let (s_number, rest) = s.split_at(int_part.len() + remaining_len);
+    // fix unwrap?
+    (s_number.parse().unwrap(), rest)
+}
+
+fn keyword(word: &str) -> Option<TokenType> {
+    match word {
+        "and" => Some(TokenType::And),
+        "class" => Some(TokenType::Class),
+        "else" => Some(TokenType::Else),
+        "false" => Some(TokenType::False),
+        "fun" => Some(TokenType::Fun),
+        "for" => Some(TokenType::For),
+        "if" => Some(TokenType::If),
+        "nil" => Some(TokenType::Nil),
+        "or" => Some(TokenType::Or),
+        "print" => Some(TokenType::Print),
+        "return" => Some(TokenType::Return),
+        "super" => Some(TokenType::Super),
+        "this" => Some(TokenType::This),
+        "true" => Some(TokenType::True),
+        "var" => Some(TokenType::Var),
+        "while" => Some(TokenType::While),
+        _ => None,
+    }
+}
+
 fn next(source: &str, line: usize) -> Option<(Result<Token, ScanError>, &str, usize)> {
-    let mut chars = source.chars();
-    let c = chars.next()?;
-    let rest = chars.as_str();
+    let (c, rest) = uncons(source)?;
     let (kind, remaining) = match c {
         '(' => (Ok(TokenType::LeftParen), rest),
         ')' => (Ok(TokenType::RightParen), rest),
@@ -46,13 +102,23 @@ fn next(source: &str, line: usize) -> Option<(Result<Token, ScanError>, &str, us
         '<' => one_or_two(rest, '=', TokenType::Less, TokenType::LessEqual),
         '!' => one_or_two(rest, '=', TokenType::Bang, TokenType::BangEqual),
         '=' => one_or_two(rest, '=', TokenType::Equal, TokenType::EqualEqual),
-        '/' if rest.starts_with('/') => {
-            let after = rest.find('\n').map_or("", |i| &rest[i..]);
-            return next(after, line);
-        }
+        '/' if rest.starts_with('/') => return next(take_while(rest, |x| x != '\n').1, line),
         '/' => (Ok(TokenType::Slash), rest),
         ' ' | '\r' | '\t' => return next(rest, line),
         '\n' => return next(rest, line + 1),
+        '"' => {
+            let (matched, rest) = take_while(rest, |x| x != '"');
+            (Ok(TokenType::String(matched.to_string())), rest)
+        }
+        x if is_digit(x) => {
+            let (num, rest) = number(source);
+            (Ok(TokenType::Number(num)), rest)
+        }
+        x if is_alpha(x) => {
+            let (word, rest) = take_while(source, |y| is_alpha(y) || is_digit(y));
+            let id_type = keyword(word).unwrap_or(TokenType::Identifier);
+            (Ok(id_type), rest)
+        }
         _ => (Err(format!("Unexpected char {c}")), rest),
     };
 
