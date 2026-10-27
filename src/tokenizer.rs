@@ -45,10 +45,6 @@ fn is_alpha(c: char) -> bool {
     c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c == '_'
 }
 
-fn is_alpha_numeric(c: char) -> bool {
-    is_alpha(c) || is_digit(c)
-}
-
 fn number(s: &str) -> (f64, &str) {
     // before single . (if dot exists)
     let (int_part, after) = take_while(s, is_digit);

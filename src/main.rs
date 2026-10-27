@@ -4,6 +4,7 @@ use std::{
     process,
 };
 
+mod ast;
 mod token;
 mod token_type;
 mod tokenizer;

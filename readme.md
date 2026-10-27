@@ -11,3 +11,5 @@ Why spend my time on this, when *insert favorite agent* can one shot?
 LLM use in this project:
 - i'm chatting with them like it's 2022 to help me get unstuck, figure out the idiomatic(ish) ways to do things / find std lib functions etc
 - using zed as the ide, no llm completion on (really nice ide btw!)
+
+TBD if i'm setting myself up for failure but the ast rep was way way cleaner with "recursive" type / matching on varients then in the book with the visitor pattern and a bunch of inheritence - time will tell I guess...
