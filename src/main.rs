@@ -5,10 +5,13 @@ use std::{
 };
 
 mod ast;
+mod parser;
 mod token;
 mod token_type;
 mod tokenizer;
 use tokenizer::tokenize;
+
+use crate::ast::print;
 
 const SYS_USAGE_ERROR: i32 = 64;
 const SYS_IO_ERROR: i32 = 74;
@@ -17,7 +20,6 @@ struct Lox {
     had_error: bool,
 }
 
-// TODO make lox main functional instead
 impl Lox {
     fn new() -> Self {
         Lox { had_error: false }
@@ -26,6 +28,9 @@ impl Lox {
     fn run(&mut self, source: &str) {
         println!("{source}");
         let (tokens, errs) = tokenize(source);
+        let expr = parser::parse(&tokens);
+        let s = print(&expr);
+        println!("{s}");
         self.had_error = !errs.is_empty();
         errs.into_iter().for_each(|e| eprintln!("{e}"));
         tokens.into_iter().for_each(|t| println!("{t}"));

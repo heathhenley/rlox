@@ -15,6 +15,30 @@ impl fmt::Display for ScanError {
     }
 }
 
+pub fn tokenize(source: &str) -> (Vec<Token>, Vec<ScanError>) {
+    let mut line = 1;
+    let mut rest = source;
+    let mut tokens = Vec::new();
+    let mut errors = Vec::new();
+
+    while let Some((result, remaining, new_line)) = next(&rest, line) {
+        match result {
+            Ok(token) => {
+                tokens.push(token);
+            }
+            Err(e) => errors.push(e),
+        }
+        line = new_line;
+        rest = remaining;
+    }
+    tokens.push(Token {
+        token_type: TokenType::Eof,
+        lexeme: String::new(),
+        line: line,
+    });
+    (tokens, errors)
+}
+
 fn one_or_two(
     rest: &str,
     expected: char,
@@ -130,30 +154,6 @@ fn next(source: &str, line: usize) -> Option<(Result<Token, ScanError>, &str, us
         .map_err(|msg| ScanError { line, msg });
 
     Some((res, remaining, new_line))
-}
-
-pub fn tokenize(source: &str) -> (Vec<Token>, Vec<ScanError>) {
-    let mut line = 1;
-    let mut rest = source;
-    let mut tokens = Vec::new();
-    let mut errors = Vec::new();
-
-    while let Some((result, remaining, new_line)) = next(&rest, line) {
-        match result {
-            Ok(token) => {
-                tokens.push(token);
-            }
-            Err(e) => errors.push(e),
-        }
-        line = new_line;
-        rest = remaining;
-    }
-    tokens.push(Token {
-        token_type: TokenType::Eof,
-        lexeme: String::new(),
-        line: line,
-    });
-    (tokens, errors)
 }
 
 #[cfg(test)]
