@@ -26,14 +26,20 @@ impl Lox {
     }
 
     fn run(&mut self, source: &str) {
-        println!("{source}");
         let (tokens, errs) = tokenize(source);
-        let expr = parser::parse(&tokens);
-        let s = print(&expr);
-        println!("{s}");
         self.had_error = !errs.is_empty();
-        errs.into_iter().for_each(|e| eprintln!("{e}"));
-        tokens.into_iter().for_each(|t| println!("{t}"));
+        errs.into_iter().for_each(|e| eprintln!("[tokenizer] {e}"));
+
+        match parser::parse(&tokens) {
+            Ok((ast, _)) => {
+                let s = print(&ast);
+                println!("[ast] {s}");
+            }
+            Err(e) => {
+                eprintln!("[parser] {}, on line {}", e.msg, e.line);
+                self.had_error = true;
+            }
+        }
     }
 
     fn run_file(&mut self, path: &str) {
@@ -61,16 +67,6 @@ impl Lox {
                 }
             }
         }
-    }
-
-    // TODO: Switch with error reporter
-    fn error(&mut self, line: u32, msg: &str) {
-        self.report(line, "", msg);
-        self.had_error = true;
-    }
-
-    fn report(&self, line: u32, col: &str, msg: &str) {
-        println!("Error at line: {line} - {col}: {msg}");
     }
 }
 

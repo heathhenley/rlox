@@ -1,25 +1,33 @@
-use crate::ast::{self, Expr, Literal};
+use crate::ast::{Expr, Literal};
 use crate::token::Token;
-use crate::token_type::TokenType::{self, False};
+use crate::token_type::TokenType;
 
-pub fn parse(tokens: &[Token]) -> ast::Expr {
-    expression(tokens).0
+#[derive(Debug)]
+pub struct ParseError {
+    pub line: usize,
+    pub msg: String,
 }
 
-fn expression(tokens: &[Token]) -> (ast::Expr, &[Token]) {
+type ParseResult<'a> = Result<(Expr, &'a [Token]), ParseError>;
+
+pub fn parse(tokens: &[Token]) -> ParseResult<'_> {
+    expression(tokens)
+}
+
+fn expression(tokens: &[Token]) -> ParseResult<'_> {
     equality(tokens)
 }
 
 fn bin_op(
     tokens: &[Token],
     match_f: impl Fn(&TokenType) -> bool,
-    next_rule: impl Fn(&[Token]) -> (ast::Expr, &[Token]),
-) -> (ast::Expr, &[Token]) {
-    let (mut expr, mut rest) = next_rule(tokens);
+    next_rule: impl Fn(&[Token]) -> ParseResult,
+) -> ParseResult<'_> {
+    let (mut expr, mut rest) = next_rule(tokens)?;
     loop {
         match rest {
             [t, after @ ..] if match_f(&t.token_type) => {
-                let (right, new_rest) = next_rule(after);
+                let (right, new_rest) = next_rule(after)?;
                 rest = new_rest;
                 expr = Expr::Binary {
                     left: Box::new(expr),
@@ -30,10 +38,10 @@ fn bin_op(
             _ => break,
         }
     }
-    (expr, rest)
+    Ok((expr, rest))
 }
 
-fn equality(tokens: &[Token]) -> (ast::Expr, &[Token]) {
+fn equality(tokens: &[Token]) -> ParseResult<'_> {
     bin_op(
         tokens,
         |t| matches!(t, TokenType::EqualEqual | TokenType::BangEqual),
@@ -41,7 +49,7 @@ fn equality(tokens: &[Token]) -> (ast::Expr, &[Token]) {
     )
 }
 
-fn comparison(tokens: &[Token]) -> (ast::Expr, &[Token]) {
+fn comparison(tokens: &[Token]) -> ParseResult<'_> {
     bin_op(
         tokens,
         |t| {
@@ -57,7 +65,7 @@ fn comparison(tokens: &[Token]) -> (ast::Expr, &[Token]) {
     )
 }
 
-fn term(tokens: &[Token]) -> (ast::Expr, &[Token]) {
+fn term(tokens: &[Token]) -> ParseResult<'_> {
     bin_op(
         tokens,
         |t| matches!(t, TokenType::Plus | TokenType::Minus),
@@ -65,7 +73,7 @@ fn term(tokens: &[Token]) -> (ast::Expr, &[Token]) {
     )
 }
 
-fn factor(tokens: &[Token]) -> (ast::Expr, &[Token]) {
+fn factor(tokens: &[Token]) -> ParseResult<'_> {
     bin_op(
         tokens,
         |t| matches!(t, TokenType::Slash | TokenType::Star),
@@ -73,76 +81,67 @@ fn factor(tokens: &[Token]) -> (ast::Expr, &[Token]) {
     )
 }
 
-fn unary(tokens: &[Token]) -> (ast::Expr, &[Token]) {
+fn unary(tokens: &[Token]) -> ParseResult<'_> {
     match tokens {
         [op, after @ ..] if matches!(op.token_type, TokenType::Bang | TokenType::Minus) => {
-            let (right, rest) = unary(after);
-            (
+            let (right, rest) = unary(after)?;
+            Ok((
                 Expr::Unary {
                     op: op.clone(),
                     right: Box::new(right),
                 },
                 rest,
-            )
+            ))
         }
         _ => primary(tokens),
     }
 }
 
-fn take_while(tokens: &[Token], pred: impl Fn(&Token) -> bool) -> (&[Token], &[Token]) {
-    let end = tokens.iter().position(|t| !pred(t)).unwrap_or(tokens.len());
-    (&tokens[..end], &tokens[end..])
+fn error(token: &Token, msg: &str) -> ParseError {
+    ParseError {
+        line: token.line,
+        msg: msg.to_string(),
+    }
 }
 
-fn primary(tokens: &[Token]) -> (ast::Expr, &[Token]) {
+fn consume<'a>(
+    tokens: &'a [Token],
+    expected: TokenType,
+    _msg: &str,
+) -> Result<&'a [Token], ParseError> {
     match tokens {
-        [
-            Token {
-                token_type: TokenType::False,
-                ..
-            },
-            after @ ..,
-        ] => (Expr::Literal(Literal::Bool(false)), after),
-        [
-            Token {
-                token_type: TokenType::True,
-                ..
-            },
-            after @ ..,
-        ] => (Expr::Literal(Literal::Bool(true)), after),
-        [
-            Token {
-                token_type: TokenType::Number(n),
-                ..
-            },
-            after @ ..,
-        ] => (Expr::Literal(Literal::Number(n.clone())), after),
-        [
-            Token {
-                token_type: TokenType::String(s),
-                ..
-            },
-            after @ ..,
-        ] => (Expr::Literal(Literal::String(s.clone())), after),
-        [
-            Token {
-                token_type: TokenType::Nil,
-                ..
-            },
-            after @ ..,
-        ] => (Expr::Literal(Literal::Nil), after),
-        [
-            Token {
-                token_type: TokenType::LeftParen,
-                ..
-            },
-            after @ ..,
-        ] => {
-            let (expr, rest) = expression(after);
-            // take while not )
-            let (_, rest) = take_while(rest, |t| t.token_type != TokenType::RightParen);
-            (Expr::Grouping(Box::new(expr)), rest)
-        }
-        _ => panic!("Syntax error"),
+        [t, after @ ..] if t.token_type == expected => Ok(after),
+        [t, ..] => Err(error(t, "Parse error")),
+        _ => unreachable!("Ends with EOF"),
     }
+}
+
+fn primary(tokens: &[Token]) -> ParseResult<'_> {
+    let Some((t, rest)) = tokens.split_first() else {
+        return Err(ParseError {
+            line: 0,
+            msg: "Something is wrong".to_string(),
+        });
+    };
+
+    let expr = match &t.token_type {
+        TokenType::False => Expr::Literal(Literal::Bool(false)),
+        TokenType::True => Expr::Literal(Literal::Bool(true)),
+        TokenType::Nil => Expr::Literal(Literal::Nil),
+        TokenType::Number(n) => Expr::Literal(Literal::Number(*n)),
+        TokenType::String(s) => Expr::Literal(Literal::String(s.clone())),
+        TokenType::LeftParen => {
+            let (expr, rest) = expression(rest)?;
+            let rest = consume(
+                rest,
+                TokenType::RightParen,
+                "Expected ')' after expression.",
+            )?;
+            return Ok((Expr::Grouping(Box::new(expr)), rest));
+        }
+        _ => {
+            return Err(error(t, "Expected expression"));
+        }
+    };
+    Ok((expr, rest))
 }
