@@ -1,4 +1,4 @@
-use crate::ast::{Expr, Literal};
+use crate::ast::{Expr, Literal, Stmt};
 use crate::token::Token;
 use crate::token_type::TokenType;
 
@@ -10,8 +10,60 @@ pub struct ParseError {
 
 type ParseResult<'a> = Result<(Expr, &'a [Token]), ParseError>;
 
-pub fn parse(tokens: &[Token]) -> ParseResult<'_> {
-    expression(tokens)
+pub fn parse(tokens: &[Token]) -> Result<(Vec<Stmt>, &[Token]), ParseError> {
+    let mut statements = Vec::new();
+    let mut rest = tokens;
+    while let Some((stmt, remaining)) = statement(&rest) {
+        match stmt {
+            Ok(s) => {
+                statements.push(s);
+                rest = remaining;
+            }
+            Err(e) => return Err(e),
+        }
+    }
+    Ok((statements, rest))
+}
+
+fn statement(tokens: &[Token]) -> Option<(Result<Stmt, ParseError>, &[Token])> {
+    let res = match tokens {
+        [] => return None,
+        [
+            Token {
+                token_type: TokenType::Eof,
+                ..
+            },
+            ..,
+        ] => return None,
+        [t, rest @ ..] if t.token_type == TokenType::Print => print_statement(rest),
+        _ => expression_statement(tokens),
+    };
+    match res {
+        Ok((stmt, rest)) => Some((Ok(stmt), rest)),
+        // TODO: need to synchronize...
+        Err(e) => Some((Err(e), &[])),
+    }
+}
+
+fn print_statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
+    let (expr, rest) = expression(tokens)?;
+    let rest = consume(rest, TokenType::Semicolon, "Expected semicolon")?;
+    Ok((
+        Stmt::PrintStmt {
+            expr: Box::new(expr),
+        },
+        rest,
+    ))
+}
+fn expression_statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
+    let (expr, rest) = expression(tokens)?;
+    let rest = consume(rest, TokenType::Semicolon, "Expected semicolon")?;
+    Ok((
+        Stmt::ExprStmt {
+            expr: Box::new(expr),
+        },
+        rest,
+    ))
 }
 
 fn expression(tokens: &[Token]) -> ParseResult<'_> {

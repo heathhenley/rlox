@@ -1,6 +1,6 @@
 use crate::token::Token;
 
-#[derive(Clone)]
+#[derive(Clone, Debug)]
 pub enum Expr {
     Literal(Literal),
     Grouping(Box<Expr>),
@@ -32,6 +32,12 @@ pub fn print(expr: &Expr) -> String {
             format!("({} {} {})", op.lexeme, print(left), print(right))
         }
     }
+}
+
+#[derive(Clone, Debug)]
+pub enum Stmt {
+    ExprStmt { expr: Box<Expr> },
+    PrintStmt { expr: Box<Expr> },
 }
 
 #[cfg(test)]

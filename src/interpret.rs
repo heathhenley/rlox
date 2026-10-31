@@ -1,5 +1,5 @@
 use crate::{
-    ast::{Expr, Literal},
+    ast::{Expr, Literal, Stmt},
     token::Token,
     token_type::TokenType,
 };
@@ -17,6 +17,22 @@ pub enum Value {
 pub struct RuntimeError {
     pub line: usize,
     pub msg: String,
+}
+
+pub fn interpret(program: &[Stmt]) -> Result<(), RuntimeError> {
+    match program {
+        [Stmt::PrintStmt { expr }, rest @ ..] => {
+            let v = evaluate(expr)?;
+            // TODO: Need display overloads
+            println!("{v:?}");
+            interpret(rest)
+        }
+        [Stmt::ExprStmt { expr }, rest @ ..] => {
+            evaluate(expr)?;
+            interpret(rest)
+        }
+        [] => Ok(()),
+    }
 }
 
 fn is_truthy(value: &Value) -> bool {
@@ -48,7 +64,7 @@ fn numbers(left: &Value, right: &Value, op: &Token) -> Result<(f64, f64), Runtim
     }
 }
 
-pub fn evaluate(expr: &Expr) -> Result<Value, RuntimeError> {
+fn evaluate(expr: &Expr) -> Result<Value, RuntimeError> {
     match expr {
         Expr::Literal(l) => match l {
             Literal::Nil => Ok(Value::Nil),
@@ -82,14 +98,18 @@ pub fn evaluate(expr: &Expr) -> Result<Value, RuntimeError> {
                 TokenType::Plus => match (&left, &right) {
                     (Value::String(a), Value::String(b)) => Value::String(format!("{a}{b}")),
                     (Value::Number(a), Value::Number(b)) => Value::Number(a + b),
-                    (a, b) => return Err(RuntimeError {
-                        line: op.line,
-                        msg: format!("Operands to '+' must be numbers or strings, got: {a:?}, {b:?}")
-                    })
+                    (a, b) => {
+                        return Err(RuntimeError {
+                            line: op.line,
+                            msg: format!(
+                                "Operands to '+' must be numbers or strings, got: {a:?}, {b:?}"
+                            ),
+                        });
+                    }
                 },
                 other => {
                     let (a, b) = numbers(&left, &right, &op)?;
-                   match &other {
+                    match &other {
                         TokenType::Minus => Value::Number(a - b),
                         TokenType::Slash => Value::Number(a / b),
                         TokenType::Star => Value::Number(a * b),
@@ -97,9 +117,9 @@ pub fn evaluate(expr: &Expr) -> Result<Value, RuntimeError> {
                         TokenType::GreaterEqual => Value::Bool(a >= b),
                         TokenType::Less => Value::Bool(a < b),
                         TokenType::LessEqual => Value::Bool(a <= b),
-                        _ => unreachable!("Something is wrong, unsupported binop?")
+                        _ => unreachable!("Something is wrong, unsupported binop?"),
                     }
-                },
+                }
             };
             Ok(res)
         }

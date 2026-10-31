@@ -16,14 +16,19 @@ use crate::ast::print;
 
 const SYS_USAGE_ERROR: i32 = 64;
 const SYS_IO_ERROR: i32 = 74;
+const SYS_RUNTIME_ERROR: i32 = 70;
 
 struct Lox {
     had_error: bool,
+    had_runtime_error: bool,
 }
 
 impl Lox {
     fn new() -> Self {
-        Lox { had_error: false }
+        Lox {
+            had_error: false,
+            had_runtime_error: false,
+        }
     }
 
     fn run(&mut self, source: &str) {
@@ -32,11 +37,10 @@ impl Lox {
         errs.into_iter().for_each(|e| eprintln!("[tokenizer] {e}"));
         //tokens.iter().for_each(|t| println!("{t}"));
 
-        let ast = match parser::parse(&tokens) {
-            Ok((ast, _)) => {
-                let s = print(&ast);
-                println!("[ast] {s}");
-                ast
+        let program = match parser::parse(&tokens) {
+            Ok((s, _)) => {
+                //s.iter().for_each(|s| println!("[parser] {s:?}"));
+                s
             }
             Err(e) => {
                 eprintln!("[parser] {}, on line {}", e.msg, e.line);
@@ -44,13 +48,12 @@ impl Lox {
                 return;
             }
         };
-        match interpret::evaluate(&ast) {
-            Ok(v) => println!("Result: {v:?}"),
-            Err(e) => {
+        interpret::interpret(&program)
+            .map_err(|e| {
                 eprintln!("[interp] {}, on line {}", e.msg, e.line);
-                self.had_error = true;
-            }
-        }
+                self.had_runtime_error = true;
+            })
+            .ok();
     }
 
     fn run_file(&mut self, path: &str) {
@@ -59,6 +62,10 @@ impl Lox {
             process::exit(SYS_IO_ERROR);
         });
         self.run(&source);
+        if self.had_runtime_error {
+            eprintln!("runtime error");
+            process::exit(SYS_RUNTIME_ERROR);
+        }
     }
 
     fn run_prompt(&mut self) {
