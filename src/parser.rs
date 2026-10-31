@@ -10,19 +10,23 @@ pub struct ParseError {
 
 type ParseResult<'a> = Result<(Expr, &'a [Token]), ParseError>;
 
-pub fn parse(tokens: &[Token]) -> Result<(Vec<Stmt>, &[Token]), ParseError> {
+pub fn parse(tokens: &[Token]) -> Result<(Vec<Stmt>, &[Token]), Vec<ParseError>> {
     let mut statements = Vec::new();
     let mut rest = tokens;
+    let mut errors = Vec::new();
     while let Some((stmt, remaining)) = statement(&rest) {
         match stmt {
             Ok(s) => {
                 statements.push(s);
-                rest = remaining;
             }
-            Err(e) => return Err(e),
+            Err(e) => errors.push(e),
         }
+        rest = remaining
     }
-    Ok((statements, rest))
+    if errors.is_empty() {
+        return Ok((statements, rest));
+    }
+    Err(errors)
 }
 
 fn statement(tokens: &[Token]) -> Option<(Result<Stmt, ParseError>, &[Token])> {
@@ -40,8 +44,7 @@ fn statement(tokens: &[Token]) -> Option<(Result<Stmt, ParseError>, &[Token])> {
     };
     match res {
         Ok((stmt, rest)) => Some((Ok(stmt), rest)),
-        // TODO: need to synchronize...
-        Err(e) => Some((Err(e), &[])),
+        Err(e) => Some((Err(e), synchronize(tokens))),
     }
 }
 
@@ -64,6 +67,36 @@ fn expression_statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError
         },
         rest,
     ))
+}
+
+pub fn synchronize(tokens: &[Token]) -> &[Token] {
+    let Some((t, rest)) = tokens.split_first() else {
+        return tokens;
+    };
+    if t.token_type == TokenType::Eof {
+        return tokens;
+    }
+    if t.token_type == TokenType::Semicolon {
+        return rest;
+    };
+    let end = rest
+        .iter()
+        .position(|t| {
+            matches!(
+                t.token_type,
+                TokenType::Class
+                    | TokenType::Fun
+                    | TokenType::For
+                    | TokenType::If
+                    | TokenType::Print
+                    | TokenType::While
+                    | TokenType::Var
+                    | TokenType::Eof
+                    | TokenType::Return
+            )
+        })
+        .unwrap_or(rest.len());
+    &rest[end..]
 }
 
 fn expression(tokens: &[Token]) -> ParseResult<'_> {

@@ -42,9 +42,11 @@ impl Lox {
                 //s.iter().for_each(|s| println!("[parser] {s:?}"));
                 s
             }
-            Err(e) => {
-                eprintln!("[parser] {}, on line {}", e.msg, e.line);
+            Err(errors) => {
                 self.had_error = true;
+                errors.iter().for_each(|e| {
+                    eprintln!("[parser] {}, on line {}", e.msg, e.line);
+                });
                 return;
             }
         };

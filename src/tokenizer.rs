@@ -53,7 +53,7 @@ fn one_or_two(
 
 fn take_while(s: &str, pred: impl Fn(char) -> bool) -> (&str, &str) {
     let end = s.find(|c: char| !pred(c)).unwrap_or(s.len());
-    (&s[0..end], &s[end+1..])
+    s.split_at(end)
 }
 
 fn uncons(s: &str) -> Option<(char, &str)> {
@@ -128,7 +128,10 @@ fn next(source: &str, line: usize) -> Option<(Result<Token, ScanError>, &str, us
         '\n' => return next(rest, line + 1),
         '"' => {
             let (matched, rest) = take_while(rest, |x| x != '"');
-            (Ok(TokenType::String(matched.to_string())), rest)
+            match rest.strip_prefix('"') {
+                Some(rest) => (Ok(TokenType::String(matched.to_string())), rest),
+                None => (Err("Unterminated string".to_string()), rest),
+            }
         }
         x if is_digit(x) => {
             let (num, rest) = number(source);
@@ -166,6 +169,21 @@ mod tests {
         assert_eq!(tokens[0].line, 1);
         assert_eq!(tokens[0].token_type, TokenType::LeftParen);
     }
+
+    #[test]
+    fn take_while_stops_before_non_matching() {
+        let (word, rest) = take_while("print 2;", |c| is_alpha(c) || is_digit(c));
+        assert_eq!(word, "print");
+        assert_eq!(rest, " 2;");
+    }
+    /* #[test]
+    fn string_semicolon_bug() {
+        let tokens = tokenize("asdf;").0;
+        assert_eq!(tokens.len(), 2);
+        assert_eq!(tokens[0].token_type, TokenType::Identifier);
+        assert_eq!(tokens[1].token_type, TokenType::Semicolon);
+    }*/
+
     #[test]
     fn new_line() {
         let tokens = tokenize("(\n(").0;
