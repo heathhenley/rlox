@@ -23,17 +23,6 @@ pub enum Literal {
     Nil,
 }
 
-pub fn print(expr: &Expr) -> String {
-    match expr {
-        Expr::Literal(x) => format!("{x:?}"),
-        Expr::Unary { op, right } => format!("({} {})", op.lexeme, print(right)),
-        Expr::Grouping(x) => format!("(group {})", print(x)),
-        Expr::Binary { left, op, right } => {
-            format!("({} {} {})", op.lexeme, print(left), print(right))
-        }
-    }
-}
-
 #[derive(Clone, Debug)]
 pub enum Stmt {
     ExprStmt { expr: Box<Expr> },
@@ -44,6 +33,17 @@ pub enum Stmt {
 mod test {
     use super::*;
     use crate::token_type::TokenType;
+
+    fn print(expr: &Expr) -> String {
+        match expr {
+            Expr::Literal(x) => format!("{x:?}"),
+            Expr::Unary { op, right } => format!("({} {})", op.lexeme, print(right)),
+            Expr::Grouping(x) => format!("(group {})", print(x)),
+            Expr::Binary { left, op, right } => {
+                format!("({} {} {})", op.lexeme, print(left), print(right))
+            }
+        }
+    }
 
     fn tok(t: TokenType) -> Token {
         // just to test a couple for now

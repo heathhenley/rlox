@@ -12,7 +12,7 @@ mod token_type;
 mod tokenizer;
 use tokenizer::tokenize;
 
-use crate::ast::print;
+//use crate::ast::print;
 
 const SYS_USAGE_ERROR: i32 = 64;
 const SYS_IO_ERROR: i32 = 74;
