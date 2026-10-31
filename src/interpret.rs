@@ -1,5 +1,6 @@
 use crate::{
     ast::{Expr, Literal},
+    token::Token,
     token_type::TokenType,
 };
 
@@ -27,23 +28,23 @@ fn is_truthy(value: &Value) -> bool {
     }
 }
 
-fn negate(value: &Value) -> Option<Value> {
-    match value {
-        Value::Number(n) => Some(Value::Number(-(*n))),
-        _ => None,
+fn is_equal(a: &Value, b: &Value) -> bool {
+    match (a, b) {
+        (Value::Number(a), Value::Number(b)) => {
+            // trying to match lox impl - will probably switch later (IEEE)
+            a.is_nan() && b.is_nan() || a.to_bits() == b.to_bits()
+        }
+        (a, b) => a == b,
     }
 }
 
-fn is_equal(a: &Value, b: &Value) -> bool {
-    match (a, b) {
-        (Value::Number(a), Value::Number(b)) => a == b,
-        (Value::Bool(a), Value::Bool(b)) => a == b,
-        (Value::String(a), Value::String(b)) => a == b,
-        (a, b) => match (a, b) {
-            (Value::Nil, Value::Nil) => true,
-            (Value::Nil, _) => false,
-            _ => false,
-        },
+fn numbers(left: &Value, right: &Value, op: &Token) -> Result<(f64, f64), RuntimeError> {
+    match (left, right) {
+        (Value::Number(l), Value::Number(r)) => Ok((*l, *r)),
+        _ => Err(RuntimeError {
+            line: op.line,
+            msg: format!("Operands to '{:?}' must be numbers", op.token_type),
+        }),
     }
 }
 
@@ -58,19 +59,14 @@ pub fn evaluate(expr: &Expr) -> Result<Value, RuntimeError> {
         Expr::Grouping(g) => evaluate(g),
         Expr::Unary { op, right } => {
             let next = evaluate(right)?;
-            match op.token_type {
-                TokenType::Bang => Ok(Value::Bool(!is_truthy(&next))),
-                TokenType::Minus => match negate(&next) {
-                    Some(next_) => Ok(next_),
-                    None => Err(RuntimeError {
-                        line: op.line,
-                        msg: "Could not negate".to_string(),
-                    }),
-                },
-                _ => Err(RuntimeError {
+            match (&op.token_type, next) {
+                (TokenType::Bang, val) => Ok(Value::Bool(!is_truthy(&val))),
+                (TokenType::Minus, Value::Number(num)) => Ok(Value::Number(-num)),
+                (TokenType::Minus, v) => Err(RuntimeError {
                     line: op.line,
-                    msg: "Unexpected unary op".to_string(),
+                    msg: format!("Must be a number, v: {:?}", v),
                 }),
+                _ => unreachable!("Something is wrong - unexpected unary op."),
             }
         }
         Expr::Binary {
@@ -80,39 +76,30 @@ pub fn evaluate(expr: &Expr) -> Result<Value, RuntimeError> {
         } => {
             let left = evaluate(left_e)?;
             let right = evaluate(right_e)?;
-            let res = match (left, &op.token_type, right) {
-                (Value::Number(a), TokenType::Minus, Value::Number(b)) => Value::Number(a - b),
-                (Value::Number(a), TokenType::Plus, Value::Number(b)) => Value::Number(a + b),
-                (Value::Number(a), TokenType::Slash, Value::Number(b)) => {
-                    if b == 0.0 {
-                        return Err(RuntimeError {
-                            line: op.line,
-                            msg: "Divide by zero".to_string(),
-                        });
-                    }
-                    Value::Number(a / b)
-                }
-                (Value::Number(a), TokenType::Star, Value::Number(b)) => Value::Number(a * b),
-                (Value::Number(a), TokenType::Greater, Value::Number(b)) => Value::Bool(a > b),
-                (Value::Number(a), TokenType::GreaterEqual, Value::Number(b)) => {
-                    Value::Bool(a >= b)
-                }
-                (Value::Number(a), TokenType::Less, Value::Number(b)) => Value::Bool(a < b),
-                (Value::Number(a), TokenType::LessEqual, Value::Number(b)) => Value::Bool(a <= b),
-                (Value::String(a), TokenType::Plus, Value::String(b)) => {
-                    Value::String(format!("{a}{b}"))
-                }
-                (a, TokenType::BangEqual, b) => Value::Bool(!is_equal(&a, &b)),
-                (a, TokenType::EqualEqual, b) => Value::Bool(is_equal(&a, &b)),
-                (a, _, b) => {
-                    return Err(RuntimeError {
+            let res = match &op.token_type {
+                TokenType::BangEqual => Value::Bool(!is_equal(&left, &right)),
+                TokenType::EqualEqual => Value::Bool(is_equal(&left, &right)),
+                TokenType::Plus => match (&left, &right) {
+                    (Value::String(a), Value::String(b)) => Value::String(format!("{a}{b}")),
+                    (Value::Number(a), Value::Number(b)) => Value::Number(a + b),
+                    (a, b) => return Err(RuntimeError {
                         line: op.line,
-                        msg: format!(
-                            "Binary op '{:?}' not implemented for {a:?} and {b:?}",
-                            op.token_type
-                        ),
-                    });
-                }
+                        msg: format!("Operands to '+' must be numbers or strings, got: {a:?}, {b:?}")
+                    })
+                },
+                other => {
+                    let (a, b) = numbers(&left, &right, &op)?;
+                   match &other {
+                        TokenType::Minus => Value::Number(a - b),
+                        TokenType::Slash => Value::Number(a / b),
+                        TokenType::Star => Value::Number(a * b),
+                        TokenType::Greater => Value::Bool(a > b),
+                        TokenType::GreaterEqual => Value::Bool(a >= b),
+                        TokenType::Less => Value::Bool(a < b),
+                        TokenType::LessEqual => Value::Bool(a <= b),
+                        _ => unreachable!("Something is wrong, unsupported binop?")
+                    }
+                },
             };
             Ok(res)
         }
