@@ -5,6 +5,7 @@ use std::{
 };
 
 mod ast;
+mod interpret;
 mod parser;
 mod token;
 mod token_type;
@@ -29,14 +30,24 @@ impl Lox {
         let (tokens, errs) = tokenize(source);
         self.had_error = !errs.is_empty();
         errs.into_iter().for_each(|e| eprintln!("[tokenizer] {e}"));
+        //tokens.iter().for_each(|t| println!("{t}"));
 
-        match parser::parse(&tokens) {
+        let ast = match parser::parse(&tokens) {
             Ok((ast, _)) => {
                 let s = print(&ast);
                 println!("[ast] {s}");
+                ast
             }
             Err(e) => {
                 eprintln!("[parser] {}, on line {}", e.msg, e.line);
+                self.had_error = true;
+                return;
+            }
+        };
+        match interpret::evaluate(&ast) {
+            Ok(v) => println!("Result: {v:?}"),
+            Err(e) => {
+                eprintln!("[interp] {}, on line {}", e.msg, e.line);
                 self.had_error = true;
             }
         }

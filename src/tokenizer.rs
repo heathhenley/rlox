@@ -53,7 +53,7 @@ fn one_or_two(
 
 fn take_while(s: &str, pred: impl Fn(char) -> bool) -> (&str, &str) {
     let end = s.find(|c: char| !pred(c)).unwrap_or(s.len());
-    (&s[0..end], &s[end..])
+    (&s[0..end], &s[end+1..])
 }
 
 fn uncons(s: &str) -> Option<(char, &str)> {
