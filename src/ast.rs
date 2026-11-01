@@ -24,9 +24,18 @@ pub enum Literal {
 }
 
 #[derive(Clone, Debug)]
+pub enum Declaration {
+    VariableDecl {
+        name: Token,
+        initializer: Option<Expr>,
+    },
+    Stmt(Stmt),
+}
+
+#[derive(Clone, Debug)]
 pub enum Stmt {
-    ExprStmt { expr: Box<Expr> },
-    PrintStmt { expr: Box<Expr> },
+    ExprStmt { expr: Expr },
+    PrintStmt { expr: Expr },
 }
 
 #[cfg(test)]

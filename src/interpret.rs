@@ -1,5 +1,5 @@
 use crate::{
-    ast::{Expr, Literal, Stmt},
+    ast::{Declaration, Expr, Literal, Stmt},
     token::Token,
     token_type::TokenType,
 };
@@ -19,16 +19,26 @@ pub struct RuntimeError {
     pub msg: String,
 }
 
-pub fn interpret(program: &[Stmt]) -> Result<(), RuntimeError> {
+pub fn interpret(program: &[Declaration]) -> Result<(), RuntimeError> {
     match program {
-        [Stmt::PrintStmt { expr }, rest @ ..] => {
-            let v = evaluate(expr)?;
-            // TODO: Need display overloads
-            println!("{v:?}");
-            interpret(rest)
+        [Declaration::Stmt(s), rest @ ..] => {
+            match s {
+                Stmt::PrintStmt { expr } => {
+                    let v = evaluate(&expr)?;
+                    // TODO: Need display overloads
+                    println!("{v:?}");
+                    interpret(rest)
+                }
+                Stmt::ExprStmt { expr } => {
+                    evaluate(&expr)?;
+                    interpret(rest)
+                }
+            }
         }
-        [Stmt::ExprStmt { expr }, rest @ ..] => {
-            evaluate(expr)?;
+        [Declaration::VariableDecl { name, initializer }, rest @ ..] => {
+            // TODO
+            // if init is set evaluate, get value
+            // store somewhere
             interpret(rest)
         }
         [] => Ok(()),

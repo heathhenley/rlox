@@ -1,4 +1,4 @@
-use crate::ast::{Expr, Literal, Stmt};
+use crate::ast::{Declaration, Expr, Literal, Stmt};
 use crate::token::Token;
 use crate::token_type::TokenType;
 
@@ -10,12 +10,12 @@ pub struct ParseError {
 
 type ParseResult<'a> = Result<(Expr, &'a [Token]), ParseError>;
 
-pub fn parse(tokens: &[Token]) -> Result<(Vec<Stmt>, &[Token]), Vec<ParseError>> {
+pub fn parse(tokens: &[Token]) -> Result<(Vec<Declaration>, &[Token]), Vec<ParseError>> {
     let mut statements = Vec::new();
     let mut rest = tokens;
     let mut errors = Vec::new();
-    while let Some((stmt, remaining)) = statement(&rest) {
-        match stmt {
+    while let Some((decl, remaining)) = declaration(&rest) {
+        match decl {
             Ok(s) => {
                 statements.push(s);
             }
@@ -29,7 +29,7 @@ pub fn parse(tokens: &[Token]) -> Result<(Vec<Stmt>, &[Token]), Vec<ParseError>>
     Err(errors)
 }
 
-fn statement(tokens: &[Token]) -> Option<(Result<Stmt, ParseError>, &[Token])> {
+fn declaration(tokens: &[Token]) -> Option<(Result<Declaration, ParseError>, &[Token])> {
     let res = match tokens {
         [] => return None,
         [
@@ -39,34 +39,62 @@ fn statement(tokens: &[Token]) -> Option<(Result<Stmt, ParseError>, &[Token])> {
             },
             ..,
         ] => return None,
-        [t, rest @ ..] if t.token_type == TokenType::Print => print_statement(rest),
-        _ => expression_statement(tokens),
+        [t, rest @ ..] if t.token_type == TokenType::Var => var_decl(rest),
+        _ => match statement(tokens) {
+            Ok((stmt, rest)) => Ok((Declaration::Stmt(stmt), rest)),
+            Err(e) => Err(e),
+        },
     };
     match res {
-        Ok((stmt, rest)) => Some((Ok(stmt), rest)),
+        Ok((decl, rest)) => Some((Ok(decl), rest)),
         Err(e) => Some((Err(e), synchronize(tokens))),
+    }
+}
+
+fn var_decl(tokens: &[Token]) -> Result<(Declaration, &[Token]), ParseError> {
+    let mut rest;
+    let first;
+    let name;
+    (name, rest) = consume(tokens, TokenType::Identifier, "Expected variable name")?;
+    (first, rest) = rest.split_first().unwrap_or_else(|| {
+        unreachable!("hopefully...");
+    });
+    let mut initializer = None;
+    if first.token_type == TokenType::Equal {
+        let init;
+        (init, rest) = expression(&rest)?;
+        initializer = Some(init);
+    };
+    let (_, rest) = consume(
+        rest,
+        TokenType::Semicolon,
+        "Expected ';' after var declaration",
+    )?;
+    Ok((
+        Declaration::VariableDecl {
+            name,
+            initializer: initializer,
+        },
+        rest,
+    ))
+}
+
+fn statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
+    match tokens {
+        [t, rest @ ..] if t.token_type == TokenType::Print => print_statement(rest),
+        _ => expression_statement(tokens),
     }
 }
 
 fn print_statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
     let (expr, rest) = expression(tokens)?;
-    let rest = consume(rest, TokenType::Semicolon, "Expected semicolon")?;
-    Ok((
-        Stmt::PrintStmt {
-            expr: Box::new(expr),
-        },
-        rest,
-    ))
+    let (_, rest) = consume(rest, TokenType::Semicolon, "Expected semicolon")?;
+    Ok((Stmt::PrintStmt { expr: expr }, rest))
 }
 fn expression_statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
     let (expr, rest) = expression(tokens)?;
-    let rest = consume(rest, TokenType::Semicolon, "Expected semicolon")?;
-    Ok((
-        Stmt::ExprStmt {
-            expr: Box::new(expr),
-        },
-        rest,
-    ))
+    let (_, rest) = consume(rest, TokenType::Semicolon, "Expected semicolon")?;
+    Ok((Stmt::ExprStmt { expr: expr }, rest))
 }
 
 pub fn synchronize(tokens: &[Token]) -> &[Token] {
@@ -193,9 +221,9 @@ fn consume<'a>(
     tokens: &'a [Token],
     expected: TokenType,
     _msg: &str,
-) -> Result<&'a [Token], ParseError> {
+) -> Result<(Token, &'a [Token]), ParseError> {
     match tokens {
-        [t, after @ ..] if t.token_type == expected => Ok(after),
+        [t, after @ ..] if t.token_type == expected => Ok((t.clone(), after)),
         [t, ..] => Err(error(t, "Parse error")),
         _ => unreachable!("Ends with EOF"),
     }
@@ -217,7 +245,7 @@ fn primary(tokens: &[Token]) -> ParseResult<'_> {
         TokenType::String(s) => Expr::Literal(Literal::String(s.clone())),
         TokenType::LeftParen => {
             let (expr, rest) = expression(rest)?;
-            let rest = consume(
+            let (_, rest) = consume(
                 rest,
                 TokenType::RightParen,
                 "Expected ')' after expression.",

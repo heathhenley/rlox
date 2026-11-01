@@ -13,3 +13,5 @@ LLM use in this project:
 - using zed as the ide, no llm completion on (really nice ide btw!)
 
 TBD if i'm setting myself up for failure but the ast rep was way way cleaner with "recursive" type / matching on varients then in the book with the visitor pattern and a bunch of inheritence - time will tell I guess...
+
+Update: so far has been nice, about to add environment and probably going to pass around mutable borrow on env instead of exactly following the book. Kind of considering if I should have done that with tokens list instead of returning it all the time, but we'll see.
