@@ -251,7 +251,8 @@ fn primary(tokens: &[Token]) -> ParseResult<'_> {
                 "Expected ')' after expression.",
             )?;
             return Ok((Expr::Grouping(Box::new(expr)), rest));
-        }
+        },
+        TokenType::Identifier => Expr::Variable { name: t.clone() },
         _ => {
             return Err(error(t, "Expected expression"));
         }

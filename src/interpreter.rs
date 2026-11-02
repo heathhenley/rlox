@@ -1,5 +1,7 @@
 use crate::{
     ast::{Declaration, Expr, Literal, Stmt},
+    environment::Environment,
+    errors::RuntimeError,
     token::Token,
     token_type::TokenType,
 };
@@ -13,33 +15,31 @@ pub enum Value {
     Nil,
 }
 
-#[derive(Debug)]
-pub struct RuntimeError {
-    pub line: usize,
-    pub msg: String,
-}
-
-pub fn interpret(program: &[Declaration]) -> Result<(), RuntimeError> {
+pub fn interpret(program: &[Declaration], env: &mut Environment) -> Result<(), RuntimeError> {
     match program {
         [Declaration::Stmt(s), rest @ ..] => {
             match s {
                 Stmt::PrintStmt { expr } => {
-                    let v = evaluate(&expr)?;
+                    let v = evaluate(&expr, env)?;
                     // TODO: Need display overloads
                     println!("{v:?}");
-                    interpret(rest)
+                    interpret(rest, env)
                 }
                 Stmt::ExprStmt { expr } => {
-                    evaluate(&expr)?;
-                    interpret(rest)
+                    evaluate(&expr, env)?;
+                    interpret(rest, env)
                 }
             }
         }
         [Declaration::VariableDecl { name, initializer }, rest @ ..] => {
             // TODO
             // if init is set evaluate, get value
-            // store somewhere
-            interpret(rest)
+            let value = match initializer {
+                Some(expr) => evaluate(expr, env)?,
+                None => Value::Nil,
+            };
+            env.put(name, value);
+            interpret(rest, env)
         }
         [] => Ok(()),
     }
@@ -74,17 +74,18 @@ fn numbers(left: &Value, right: &Value, op: &Token) -> Result<(f64, f64), Runtim
     }
 }
 
-fn evaluate(expr: &Expr) -> Result<Value, RuntimeError> {
+fn evaluate(expr: &Expr, env: &mut Environment) -> Result<Value, RuntimeError> {
     match expr {
+        Expr::Variable { name } => env.get(name),
         Expr::Literal(l) => match l {
             Literal::Nil => Ok(Value::Nil),
             Literal::Bool(b) => Ok(Value::Bool(*b)),
             Literal::Number(n) => Ok(Value::Number(*n)),
             Literal::String(s) => Ok(Value::String(s.clone())),
         },
-        Expr::Grouping(g) => evaluate(g),
+        Expr::Grouping(g) => evaluate(g, env),
         Expr::Unary { op, right } => {
-            let next = evaluate(right)?;
+            let next = evaluate(right, env)?;
             match (&op.token_type, next) {
                 (TokenType::Bang, val) => Ok(Value::Bool(!is_truthy(&val))),
                 (TokenType::Minus, Value::Number(num)) => Ok(Value::Number(-num)),
@@ -100,8 +101,8 @@ fn evaluate(expr: &Expr) -> Result<Value, RuntimeError> {
             op,
             right: right_e,
         } => {
-            let left = evaluate(left_e)?;
-            let right = evaluate(right_e)?;
+            let left = evaluate(left_e, env)?;
+            let right = evaluate(right_e, env)?;
             let res = match &op.token_type {
                 TokenType::BangEqual => Value::Bool(!is_equal(&left, &right)),
                 TokenType::EqualEqual => Value::Bool(is_equal(&left, &right)),

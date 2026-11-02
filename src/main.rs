@@ -5,12 +5,16 @@ use std::{
 };
 
 mod ast;
-mod interpret;
+mod environment;
+mod errors;
+mod interpreter;
 mod parser;
 mod token;
 mod token_type;
 mod tokenizer;
 use tokenizer::tokenize;
+
+use crate::environment::Environment;
 
 //use crate::ast::print;
 
@@ -21,6 +25,7 @@ const SYS_RUNTIME_ERROR: i32 = 70;
 struct Lox {
     had_error: bool,
     had_runtime_error: bool,
+    environment: Environment,
 }
 
 impl Lox {
@@ -28,6 +33,7 @@ impl Lox {
         Lox {
             had_error: false,
             had_runtime_error: false,
+            environment: Environment::new(),
         }
     }
 
@@ -35,7 +41,7 @@ impl Lox {
         let (tokens, errs) = tokenize(source);
         self.had_error = !errs.is_empty();
         errs.into_iter().for_each(|e| eprintln!("[tokenizer] {e}"));
-        tokens.iter().for_each(|t| println!("{t}"));
+        //tokens.iter().for_each(|t| println!("{t}"));
 
         let program = match parser::parse(&tokens) {
             Ok((s, _)) => {
@@ -50,7 +56,7 @@ impl Lox {
                 return;
             }
         };
-        interpret::interpret(&program)
+        interpreter::interpret(&program, &mut self.environment)
             .map_err(|e| {
                 eprintln!("[interp] {}, on line {}", e.msg, e.line);
                 self.had_runtime_error = true;

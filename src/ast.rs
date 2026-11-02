@@ -13,6 +13,9 @@ pub enum Expr {
         op: Token,
         right: Box<Expr>,
     },
+    Variable {
+        name: Token,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -51,6 +54,7 @@ mod test {
             Expr::Binary { left, op, right } => {
                 format!("({} {} {})", op.lexeme, print(left), print(right))
             }
+            Expr::Variable { name } => format!("{name:?}"),
         }
     }
 
