@@ -128,7 +128,37 @@ pub fn synchronize(tokens: &[Token]) -> &[Token] {
 }
 
 fn expression(tokens: &[Token]) -> ParseResult<'_> {
-    equality(tokens)
+    assignment(tokens)
+}
+
+fn assignment(tokens: &[Token]) -> ParseResult<'_> {
+    let (expr, rest) = equality(tokens)?;
+
+    let (first, after) = rest.split_first().unwrap_or_else(|| {
+        unreachable!("hopefully...");
+    });
+    if first.token_type == TokenType::Equal {
+        let (value, rest) = assignment(after)?;
+
+        match expr {
+            Expr::Variable { name } => {
+                return Ok((
+                    Expr::Assign {
+                        name,
+                        value: Box::new(value),
+                    },
+                    rest,
+                ));
+            }
+            _ => {
+                return Err(ParseError {
+                    line: first.line,
+                    msg: "invalid assignment target".to_string(),
+                });
+            }
+        };
+    }
+    Ok((expr, rest))
 }
 
 fn bin_op(
@@ -251,7 +281,7 @@ fn primary(tokens: &[Token]) -> ParseResult<'_> {
                 "Expected ')' after expression.",
             )?;
             return Ok((Expr::Grouping(Box::new(expr)), rest));
-        },
+        }
         TokenType::Identifier => Expr::Variable { name: t.clone() },
         _ => {
             return Err(error(t, "Expected expression"));

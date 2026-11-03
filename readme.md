@@ -1,8 +1,8 @@
 # Lox in rust
 
-my results from following https://craftinginterpreters.com/ but using Rust, and trying to keep it functional
+my results from following https://craftinginterpreters.com/ but using Rust (for part1/"jlox" so far, part2/"clox" tbd maybe unsafe rust or zig...). Trying to use a functional style mostly - so I'm not following the exact impl in the book but intend to be able to run lox just the same. making sure I pick choices that will let me stick with the spirit though for each part (not going to rely runtime gc etc).
 
-Why spend my time on this, when *insert favorite agent* can one shot?
+why spend my time on this, when *insert favorite agent* can one shot?
 - because I miss actually programming
   - doesn't make sense to go this slow when someone is paying me to do it, but I get a different type of satisfaction from it
 - i want to learn rust, so that i can better review agents rust

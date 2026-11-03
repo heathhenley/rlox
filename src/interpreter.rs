@@ -77,6 +77,14 @@ fn numbers(left: &Value, right: &Value, op: &Token) -> Result<(f64, f64), Runtim
 fn evaluate(expr: &Expr, env: &mut Environment) -> Result<Value, RuntimeError> {
     match expr {
         Expr::Variable { name } => env.get(name),
+        Expr::Assign {
+            name,
+            value: value_expr,
+        } => {
+            let value = evaluate(value_expr, env)?;
+            env.put(name, value.clone());
+            Ok(value)
+        }
         Expr::Literal(l) => match l {
             Literal::Nil => Ok(Value::Nil),
             Literal::Bool(b) => Ok(Value::Bool(*b)),

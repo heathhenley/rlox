@@ -45,7 +45,7 @@ impl Lox {
 
         let program = match parser::parse(&tokens) {
             Ok((s, _)) => {
-                //s.iter().for_each(|s| println!("[parser] {s:?}"));
+                s.iter().for_each(|s| println!("[parser] {s:?}"));
                 s
             }
             Err(errors) => {

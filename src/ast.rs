@@ -16,6 +16,10 @@ pub enum Expr {
     Variable {
         name: Token,
     },
+    Assign {
+        name: Token,
+        value: Box<Expr>
+    }
 }
 
 #[derive(Debug, Clone)]
