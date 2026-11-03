@@ -82,7 +82,7 @@ fn evaluate(expr: &Expr, env: &mut Environment) -> Result<Value, RuntimeError> {
             value: value_expr,
         } => {
             let value = evaluate(value_expr, env)?;
-            env.put(name, value.clone());
+            env.assign(name, value.clone())?;
             Ok(value)
         }
         Expr::Literal(l) => match l {
