@@ -36,6 +36,9 @@ impl Environment {
             self.put(token, value);
             return Ok(());
         }
+        if let Some(enc) = &mut self.enclosing {
+            return enc.assign(token, value);
+        }
         Err(RuntimeError {
             line: token.line,
             msg: format!("Undefined variable '{}'", token.lexeme),

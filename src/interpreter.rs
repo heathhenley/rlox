@@ -29,6 +29,7 @@ pub fn interpret(program: &[Declaration], env: &mut Environment) -> Result<(), R
                     evaluate(&expr, env)?;
                     interpret(rest, env)
                 }
+                Stmt::Block { declarations } => todo!(),
             }
         }
         [Declaration::VariableDecl { name, initializer }, rest @ ..] => {

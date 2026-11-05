@@ -18,8 +18,8 @@ pub enum Expr {
     },
     Assign {
         name: Token,
-        value: Box<Expr>
-    }
+        value: Box<Expr>,
+    },
 }
 
 #[derive(Debug, Clone)]
@@ -43,6 +43,7 @@ pub enum Declaration {
 pub enum Stmt {
     ExprStmt { expr: Expr },
     PrintStmt { expr: Expr },
+    Block { declarations: Vec<Declaration> },
 }
 
 #[cfg(test)]
@@ -59,6 +60,7 @@ mod test {
                 format!("({} {} {})", op.lexeme, print(left), print(right))
             }
             Expr::Variable { name } => format!("{name:?}"),
+            Expr::Assign { name, value } => format!("(= {} {})", name, print(value)),
         }
     }
 

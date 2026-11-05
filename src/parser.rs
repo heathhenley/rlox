@@ -10,18 +10,32 @@ pub struct ParseError {
 
 type ParseResult<'a> = Result<(Expr, &'a [Token]), ParseError>;
 
+fn at_eof(tokens: &[Token]) -> bool {
+    match tokens {
+        [first, ..] => first.token_type == TokenType::Eof,
+        [] => unreachable!("should have eof (scanner adds)"),
+    }
+}
+
+// todo use for eof? can use a bunch of places too
+fn check(tokens: &[Token], token_type: TokenType) -> bool {
+    match tokens {
+        [first, ..] => first.token_type == token_type,
+        [] => false,
+    }
+}
+
 pub fn parse(tokens: &[Token]) -> Result<(Vec<Declaration>, &[Token]), Vec<ParseError>> {
     let mut statements = Vec::new();
     let mut rest = tokens;
     let mut errors = Vec::new();
-    while let Some((decl, remaining)) = declaration(&rest) {
-        match decl {
-            Ok(s) => {
-                statements.push(s);
-            }
+    while !at_eof(rest) {
+        let (stmt, r) = declaration(&rest);
+        match stmt {
+            Ok(s) => statements.push(s),
             Err(e) => errors.push(e),
         }
-        rest = remaining
+        rest = r;
     }
     if errors.is_empty() {
         return Ok((statements, rest));
@@ -29,25 +43,14 @@ pub fn parse(tokens: &[Token]) -> Result<(Vec<Declaration>, &[Token]), Vec<Parse
     Err(errors)
 }
 
-fn declaration(tokens: &[Token]) -> Option<(Result<Declaration, ParseError>, &[Token])> {
+fn declaration(tokens: &[Token]) -> (Result<Declaration, ParseError>, &[Token]) {
     let res = match tokens {
-        [] => return None,
-        [
-            Token {
-                token_type: TokenType::Eof,
-                ..
-            },
-            ..,
-        ] => return None,
         [t, rest @ ..] if t.token_type == TokenType::Var => var_decl(rest),
-        _ => match statement(tokens) {
-            Ok((stmt, rest)) => Ok((Declaration::Stmt(stmt), rest)),
-            Err(e) => Err(e),
-        },
+        _ => statement(tokens).map(|(s, r)| (Declaration::Stmt(s), r)),
     };
     match res {
-        Ok((decl, rest)) => Some((Ok(decl), rest)),
-        Err(e) => Some((Err(e), synchronize(tokens))),
+        Ok((decl, rest)) => (Ok(decl), rest),
+        Err(e) => (Err(e), synchronize(tokens)),
     }
 }
 
@@ -82,6 +85,9 @@ fn var_decl(tokens: &[Token]) -> Result<(Declaration, &[Token]), ParseError> {
 fn statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
     match tokens {
         [t, rest @ ..] if t.token_type == TokenType::Print => print_statement(rest),
+        [t, rest @ ..] if t.token_type == TokenType::LeftBrace => {
+            block(rest).map(|(d, r)| (Stmt::Block { declarations: d }, r))
+        }
         _ => expression_statement(tokens),
     }
 }
@@ -91,10 +97,23 @@ fn print_statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
     let (_, rest) = consume(rest, TokenType::Semicolon, "Expected semicolon")?;
     Ok((Stmt::PrintStmt { expr: expr }, rest))
 }
+
 fn expression_statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
     let (expr, rest) = expression(tokens)?;
     let (_, rest) = consume(rest, TokenType::Semicolon, "Expected semicolon")?;
     Ok((Stmt::ExprStmt { expr: expr }, rest))
+}
+
+fn block(tokens: &[Token]) -> Result<(Vec<Declaration>, &[Token]), ParseError> {
+    let mut declarations = Vec::new();
+    let mut rest = tokens;
+    while !check(rest, TokenType::Eof) && !check(rest, TokenType::RightBrace) {
+        let decl;
+        (decl, rest) = declaration(rest);
+        declarations.push(decl?);
+    }
+    (_, rest) = consume(rest, TokenType::RightBrace, "Expect '}' after block.")?;
+    Ok((declarations, rest))
 }
 
 pub fn synchronize(tokens: &[Token]) -> &[Token] {
