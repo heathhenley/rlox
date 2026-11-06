@@ -2,9 +2,10 @@ use std::collections::HashMap;
 
 use crate::{errors::RuntimeError, interpreter::Value, token::Token};
 
+#[derive(Default)]
 pub struct Environment {
     values: HashMap<String, Value>,
-    enclosing: Option<Box<Environment>>,
+    pub enclosing: Option<Box<Environment>>,
 }
 
 impl Environment {

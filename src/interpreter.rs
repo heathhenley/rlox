@@ -29,7 +29,20 @@ pub fn interpret(program: &[Declaration], env: &mut Environment) -> Result<(), R
                     evaluate(&expr, env)?;
                     interpret(rest, env)
                 }
-                Stmt::Block { declarations } => todo!(),
+                Stmt::Block { declarations } => {
+                    // TODO find a better / more rust fitting approach for environments/scope
+                    let outer = std::mem::take(env);
+                    let mut inner = Environment::new(Some(Box::new(outer)));
+                    let res = interpret(declarations, &mut inner);
+                    // put it back
+                    *env = *inner
+                        .enclosing
+                        .take()
+                        .expect("should always have an outer env");
+
+                    res?;
+                    interpret(rest, env)
+                }
             }
         }
         [Declaration::VariableDecl { name, initializer }, rest @ ..] => {

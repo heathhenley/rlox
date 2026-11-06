@@ -12,6 +12,8 @@ LLM use in this project:
 - i'm chatting with them like it's 2022 to help me get unstuck, figure out the idiomatic(ish) ways to do things / find std lib functions etc
 - using zed as the ide, no llm completion on (really nice ide btw!)
 
-TBD if i'm setting myself up for failure but the ast rep was way way cleaner with "recursive" type / matching on varients then in the book with the visitor pattern and a bunch of inheritence - time will tell I guess...
+Notes: 
+-  if i'm setting myself up for failure but the ast rep was way way cleaner with "recursive" type / matching on varients then in the book with the visitor pattern and a bunch of inheritence - time will tell I guess...
+- Update: so far has been nice, about to add environment and probably going to pass around mutable borrow on env instead of exactly following the book. Kind of considering if I should have done that with tokens list instead of returning it all the time, but we'll see.
+- Just trying to get it working at first, but I really don't like the environment handling part - moving it out and moving back after etc, maybe because I used box there, going to think about / look up other ways of doing it. At least it follows the java pretty closely with the save, set new, reset to old pattern
 
-Update: so far has been nice, about to add environment and probably going to pass around mutable borrow on env instead of exactly following the book. Kind of considering if I should have done that with tokens list instead of returning it all the time, but we'll see.
