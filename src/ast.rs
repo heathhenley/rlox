@@ -72,7 +72,7 @@ mod test {
             Expr::Literal(x) => format!("{x:?}"),
             Expr::Unary { op, right } => format!("({} {})", op.lexeme, print(right)),
             Expr::Grouping(x) => format!("(group {})", print(x)),
-            Expr::Binary { left, op, right } => {
+            Expr::Binary { left, op, right } | Expr::Logical { left, op, right } => {
                 format!("({} {} {})", op.lexeme, print(left), print(right))
             }
             Expr::Variable { name } => format!("{name:?}"),
