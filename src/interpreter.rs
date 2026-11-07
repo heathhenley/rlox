@@ -181,5 +181,19 @@ fn evaluate(expr: &Expr, env: &mut Environment) -> Result<Value, RuntimeError> {
             };
             Ok(res)
         }
+        Expr::Logical { left, op, right } => {
+            let left = evaluate(left, env)?;
+            if op.token_type == TokenType::Or {
+                if is_truthy(&left) {
+                    return Ok(left);
+                }
+            } else {
+                // and
+                if !is_truthy(&left) {
+                    return Ok(left);
+                }
+            }
+            evaluate(right, env)
+        }
     }
 }

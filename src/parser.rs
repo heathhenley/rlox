@@ -181,8 +181,50 @@ fn expression(tokens: &[Token]) -> ParseResult<'_> {
     assignment(tokens)
 }
 
+fn or(tokens: &[Token]) -> ParseResult<'_> {
+    let (mut expr, mut rest) = and(tokens)?;
+
+    loop {
+        let Some((op, after)) = rest.split_first() else {
+            unreachable!("unexpected end of tokens")
+        };
+        if op.token_type != TokenType::Or {
+            break;
+        }
+        let right;
+        (right, rest) = and(after)?;
+        expr = Expr::Logical {
+            left: Box::new(expr),
+            op: op.clone(),
+            right: Box::new(right),
+        }
+    }
+    Ok((expr, rest))
+}
+
+fn and(tokens: &[Token]) -> ParseResult<'_> {
+    let (mut expr, mut rest) = equality(tokens)?;
+
+    loop {
+        let Some((op, after)) = rest.split_first() else {
+            unreachable!("unexpected end of tokens")
+        };
+        if op.token_type != TokenType::And {
+            break;
+        }
+        let right;
+        (right, rest) = equality(after)?;
+        expr = Expr::Logical {
+            left: Box::new(expr),
+            op: op.clone(),
+            right: Box::new(right),
+        }
+    }
+    Ok((expr, rest))
+}
+
 fn assignment(tokens: &[Token]) -> ParseResult<'_> {
-    let (expr, rest) = equality(tokens)?;
+    let (expr, rest) = or(tokens)?;
 
     let (first, after) = rest.split_first().unwrap_or_else(|| {
         unreachable!("hopefully...");
