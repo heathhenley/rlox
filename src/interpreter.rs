@@ -16,50 +16,15 @@ pub enum Value {
 }
 
 pub fn interpret(program: &[Declaration], env: &mut Environment) -> Result<(), RuntimeError> {
-    match program {
-        [Declaration::Stmt(s), rest @ ..] => {
-            match s {
-                Stmt::PrintStmt { expr } => {
-                    let v = evaluate(&expr, env)?;
-                    // TODO: Need display overloads
-                    println!("{v:?}");
-                    interpret(rest, env)
-                }
-                Stmt::ExprStmt { expr } => {
-                    evaluate(&expr, env)?;
-                    interpret(rest, env)
-                }
-                Stmt::Block { declarations } => {
-                    // TODO find a better / more rust fitting approach for environments/scope
-                    let outer = std::mem::take(env);
-                    let mut inner = Environment::new(Some(Box::new(outer)));
-                    let res = interpret(declarations, &mut inner);
-                    // put it back
-                    *env = *inner
-                        .enclosing
-                        .take()
-                        .expect("should always have an outer env");
+    for decl in program {
+        execute_decl(decl, env)?;
+    }
+    Ok(())
+}
 
-                    res?;
-                    interpret(rest, env)
-                }
-                Stmt::IfStmt {
-                    condition,
-                    then_branch,
-                    else_branch,
-                } => {
-                    let mut res = Ok(());
-                    if is_truthy(&evaluate(condition, env)?) {
-                        res = interpret(&[Declaration::Stmt(then_branch.as_ref().clone())], env);
-                    } else if let Some(else_branch) = else_branch {
-                        res = interpret(&[Declaration::Stmt(else_branch.as_ref().clone())], env);
-                    };
-                    res?;
-                    interpret(rest, env)
-                }
-            }
-        }
-        [Declaration::VariableDecl { name, initializer }, rest @ ..] => {
+fn execute_decl(decl: &Declaration, env: &mut Environment) -> Result<(), RuntimeError> {
+    match decl {
+        Declaration::VariableDecl { name, initializer } => {
             // TODO
             // if init is set evaluate, get value
             let value = match initializer {
@@ -67,9 +32,55 @@ pub fn interpret(program: &[Declaration], env: &mut Environment) -> Result<(), R
                 None => Value::Nil,
             };
             env.put(name, value);
-            interpret(rest, env)
+            Ok(())
         }
-        [] => Ok(()),
+        Declaration::Stmt(s) => {
+            execute(s, env)?;
+            Ok(())
+        }
+    }
+}
+
+fn execute(stmt: &Stmt, env: &mut Environment) -> Result<(), RuntimeError> {
+    match stmt {
+        Stmt::PrintStmt { expr } => {
+            let v = evaluate(&expr, env)?;
+            // TODO: Need display overloads
+            println!("{v:?}");
+            Ok(())
+        }
+        Stmt::ExprStmt { expr } => {
+            evaluate(&expr, env)?;
+            Ok(())
+        }
+        Stmt::Block { declarations } => {
+            // TODO find a better / more rust fitting approach for environments/scope
+            let outer = std::mem::take(env);
+            let mut inner = Environment::new(Some(Box::new(outer)));
+            let res = interpret(declarations, &mut inner);
+            // put it back
+            *env = *inner
+                .enclosing
+                .take()
+                .expect("should always have an outer env");
+
+            res?;
+            Ok(())
+        }
+        Stmt::IfStmt {
+            condition,
+            then_branch,
+            else_branch,
+        } => {
+            let mut res = Ok(());
+            if is_truthy(&evaluate(condition, env)?) {
+                res = interpret(&[Declaration::Stmt(then_branch.as_ref().clone())], env);
+            } else if let Some(else_branch) = else_branch {
+                res = interpret(&[Declaration::Stmt(else_branch.as_ref().clone())], env);
+            };
+            res?;
+            Ok(())
+        }
     }
 }
 
