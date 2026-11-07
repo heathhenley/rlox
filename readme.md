@@ -1,4 +1,4 @@
-# Lox in rust
+# [WIP] Lox in rust
 
 my results from following https://craftinginterpreters.com/ but using Rust (for part1/"jlox" so far, part2/"clox" tbd maybe unsafe rust or zig...). Trying to use a functional style mostly - so I'm not following the exact impl in the book but intend to be able to run lox just the same. making sure I pick choices that will let me stick with the spirit though for each part (not going to rely runtime gc in part 2 etc).
 
