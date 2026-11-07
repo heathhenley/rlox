@@ -7,6 +7,7 @@ why spend my time on this, when *insert favorite agent* can one shot?
   - doesn't make sense to go this slow when someone is paying me to do it, but I get a different type of satisfaction from it
 - i want to learn rust, so that i can better review agents rust
   - would like to move some python and c++ stuff to rust, but currently don't know it well enough to review it myself
+- all abstractions are leaky and I'm still convinced actually keeping skills sharp / learning lower level stuff is important (might just be holding on to something)
 
 LLM use in this project:
 - i'm chatting with them like it's 2022 to help me get unstuck, figure out the idiomatic(ish) ways to do things / find std lib functions etc

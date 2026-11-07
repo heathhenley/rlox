@@ -43,6 +43,20 @@ pub fn interpret(program: &[Declaration], env: &mut Environment) -> Result<(), R
                     res?;
                     interpret(rest, env)
                 }
+                Stmt::IfStmt {
+                    condition,
+                    then_branch,
+                    else_branch,
+                } => {
+                    let mut res = Ok(());
+                    if is_truthy(&evaluate(condition, env)?) {
+                        res = interpret(&[Declaration::Stmt(then_branch.as_ref().clone())], env);
+                    } else if let Some(else_branch) = else_branch {
+                        res = interpret(&[Declaration::Stmt(else_branch.as_ref().clone())], env);
+                    };
+                    res?;
+                    interpret(rest, env)
+                }
             }
         }
         [Declaration::VariableDecl { name, initializer }, rest @ ..] => {

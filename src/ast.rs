@@ -41,9 +41,20 @@ pub enum Declaration {
 
 #[derive(Clone, Debug)]
 pub enum Stmt {
-    ExprStmt { expr: Expr },
-    PrintStmt { expr: Expr },
-    Block { declarations: Vec<Declaration> },
+    ExprStmt {
+        expr: Expr,
+    },
+    PrintStmt {
+        expr: Expr,
+    },
+    Block {
+        declarations: Vec<Declaration>,
+    },
+    IfStmt {
+        condition: Expr,
+        then_branch: Box<Stmt>,
+        else_branch: Option<Box<Stmt>>,
+    },
 }
 
 #[cfg(test)]

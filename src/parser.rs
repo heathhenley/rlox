@@ -88,6 +88,7 @@ fn statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
         [t, rest @ ..] if t.token_type == TokenType::LeftBrace => {
             block(rest).map(|(d, r)| (Stmt::Block { declarations: d }, r))
         }
+        [t, rest @ ..] if t.token_type == TokenType::If => if_statement(rest),
         _ => expression_statement(tokens),
     }
 }
@@ -102,6 +103,36 @@ fn expression_statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError
     let (expr, rest) = expression(tokens)?;
     let (_, rest) = consume(rest, TokenType::Semicolon, "Expected semicolon")?;
     Ok((Stmt::ExprStmt { expr: expr }, rest))
+}
+
+fn if_statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
+    let (_, rest) = consume(tokens, TokenType::LeftParen, "Expected '(' after 'if'")?;
+    let (condition, rest) = expression(rest)?;
+    let (_, rest) = consume(
+        rest,
+        TokenType::RightParen,
+        "Expected ')' after 'if' condition",
+    )?;
+    let (then_branch, rest) = statement(rest)?;
+
+    let Some((t, rest)) = rest.split_first() else {
+        unreachable!("unexpected end of tokens...")
+    };
+    let mut else_branch = None;
+    let mut remaining = rest;
+    if t.token_type == TokenType::Else {
+        let (eb, rest) = statement(rest)?;
+        else_branch = Some(Box::new(eb));
+        remaining = rest;
+    }
+    Ok((
+        Stmt::IfStmt {
+            condition,
+            then_branch: Box::new(then_branch),
+            else_branch: else_branch,
+        },
+        remaining,
+    ))
 }
 
 fn block(tokens: &[Token]) -> Result<(Vec<Declaration>, &[Token]), ParseError> {
