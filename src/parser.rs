@@ -88,6 +88,7 @@ fn statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
         [t, rest @ ..] if t.token_type == TokenType::LeftBrace => {
             block(rest).map(|(d, r)| (Stmt::Block { declarations: d }, r))
         }
+        [t, rest @ ..] if t.token_type == TokenType::While => while_statement(rest),
         [t, rest @ ..] if t.token_type == TokenType::If => if_statement(rest),
         _ => expression_statement(tokens),
     }
@@ -132,6 +133,24 @@ fn if_statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
             else_branch: else_branch,
         },
         remaining,
+    ))
+}
+
+fn while_statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
+    let (_, rest) = consume(tokens, TokenType::LeftParen, "Expected '(' after 'while'")?;
+    let (condition, rest) = expression(rest)?;
+    let (_, rest) = consume(
+        rest,
+        TokenType::RightParen,
+        "Expected ')' after 'while' condition",
+    )?;
+    let (body, rest) = statement(rest)?;
+    Ok((
+        Stmt::WhileStmt {
+            condition,
+            body: Box::new(body),
+        },
+        rest,
     ))
 }
 

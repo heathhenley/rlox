@@ -81,6 +81,12 @@ fn execute(stmt: &Stmt, env: &mut Environment) -> Result<(), RuntimeError> {
             res?;
             Ok(())
         }
+        Stmt::WhileStmt { condition, body } => {
+            while is_truthy(&evaluate(condition, env)?) {
+                execute(body, env)?;
+            }
+            Ok(())
+        }
     }
 }
 
