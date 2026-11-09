@@ -90,6 +90,7 @@ fn statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
         }
         [t, rest @ ..] if t.token_type == TokenType::While => while_statement(rest),
         [t, rest @ ..] if t.token_type == TokenType::If => if_statement(rest),
+        [t, rest @ ..] if t.token_type == TokenType::For => for_statement(rest),
         _ => expression_statement(tokens),
     }
 }
@@ -152,6 +153,77 @@ fn while_statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
         },
         rest,
     ))
+}
+
+fn for_statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
+    let (_, tokens) = consume(tokens, TokenType::LeftParen, "Expected '(' after 'for'")?;
+
+    let (init, tokens) = match tokens.first().map(|t| &t.token_type) {
+        Some(TokenType::Semicolon) => (None, &tokens[1..]),
+        Some(TokenType::Var) => {
+            let (init, tokens) = var_decl(&tokens[1..])?;
+            (Some(init), tokens)
+        }
+        _ => {
+            let (stmt, tokens) = expression_statement(tokens)?;
+            (Some(Declaration::Stmt(stmt)), tokens)
+        }
+    };
+
+    let (condition, tokens) = if !check(tokens, TokenType::Semicolon) {
+        let (condition, tokens) = expression(tokens)?;
+        (Some(condition), tokens)
+    } else {
+        (None, tokens)
+    };
+
+    let (_, tokens) = consume(
+        tokens,
+        TokenType::Semicolon,
+        "expected ';' after loop condition",
+    )?;
+
+    let (increment, tokens) = if !check(tokens, TokenType::RightParen) {
+        let (increment, rest) = expression(tokens)?;
+        (Some(increment), rest)
+    } else {
+        (None, tokens)
+    };
+
+    let (_, tokens) = consume(
+        tokens,
+        TokenType::RightParen,
+        "expected ')' after 'for' clauses",
+    )?;
+
+    let (body, rest) = statement(tokens)?;
+
+    let body = if let Some(increment) = increment {
+        Stmt::Block {
+            declarations: vec![
+                Declaration::Stmt(body),
+                Declaration::Stmt(Stmt::ExprStmt { expr: increment }),
+            ],
+        }
+    } else {
+        body
+    };
+
+    let condition = condition.unwrap_or(Expr::Literal(Literal::Bool(true)));
+
+    let body = Stmt::WhileStmt {
+        condition,
+        body: Box::new(body),
+    };
+
+    let body = if let Some(init) = init {
+        Stmt::Block {
+            declarations: vec![init, Declaration::Stmt(body)],
+        }
+    } else {
+        body
+    };
+    Ok((body, rest))
 }
 
 fn block(tokens: &[Token]) -> Result<(Vec<Declaration>, &[Token]), ParseError> {

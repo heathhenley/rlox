@@ -1,0 +1,39 @@
+// Project-local debug tasks
+//
+// For more documentation on how to configure debug tasks,
+// see: https://zed.dev/docs/debugger
+[
+  {
+    "adapter": "CodeLLDB",
+    "label": "cargo test -p rlox --all-targets",
+    "build": {
+      "label": "cargo test -p rlox --all-targets",
+      "command": "cargo",
+      "args": [
+        "test",
+        "--package",
+        "rlox",
+        "--all-targets",
+        "--no-run"
+      ],
+      "env": {
+        "RUSTC_TOOLCHAIN": "C:\\Users\\hhenl\\.rustup\\toolchains\\stable-x86_64-pc-windows-msvc"
+      },
+      "cwd": "C:\\dev\\crafting-interp\\rs\\rlox",
+      "use_new_terminal": false,
+      "allow_concurrent_runs": false,
+      "reveal": "always",
+      "reveal_target": "dock",
+      "hide": "never",
+      "tags": [],
+      "shell": "system",
+      "show_summary": false,
+      "show_command": false,
+      "save": "none",
+      "hooks": []
+    },
+    "sourceLanguages": [
+      "rust"
+    ]
+  }
+]
