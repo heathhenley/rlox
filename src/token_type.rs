@@ -46,4 +46,5 @@ pub enum TokenType {
     Var,
     While,
     Eof,
+    Break,
 }

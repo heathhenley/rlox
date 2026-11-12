@@ -8,6 +8,11 @@ pub struct ParseError {
     pub msg: String,
 }
 
+/*#[derive(Debug, Clone, Copy, Default)]
+struct Ctx {
+    in_loop: bool,
+}*/
+
 type ParseResult<'a> = Result<(Expr, &'a [Token]), ParseError>;
 
 fn at_eof(tokens: &[Token]) -> bool {
@@ -83,16 +88,51 @@ fn var_decl(tokens: &[Token]) -> Result<(Declaration, &[Token]), ParseError> {
 }
 
 fn statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
+    use TokenType::*;
     match tokens {
-        [t, rest @ ..] if t.token_type == TokenType::Print => print_statement(rest),
-        [t, rest @ ..] if t.token_type == TokenType::LeftBrace => {
-            block(rest).map(|(d, r)| (Stmt::Block { declarations: d }, r))
-        }
-        [t, rest @ ..] if t.token_type == TokenType::While => while_statement(rest),
-        [t, rest @ ..] if t.token_type == TokenType::If => if_statement(rest),
-        [t, rest @ ..] if t.token_type == TokenType::For => for_statement(rest),
+        [
+            Token {
+                token_type: Print, ..
+            },
+            rest @ ..,
+        ] => print_statement(rest),
+        [
+            Token {
+                token_type: LeftBrace,
+                ..
+            },
+            rest @ ..,
+        ] => block(rest).map(|(d, r)| (Stmt::Block { declarations: d }, r)),
+        [
+            Token {
+                token_type: While, ..
+            },
+            rest @ ..,
+        ] => while_statement(rest),
+        [Token { token_type: If, .. }, rest @ ..] => if_statement(rest),
+        [
+            Token {
+                token_type: For, ..
+            },
+            rest @ ..,
+        ] => for_statement(rest),
+        [
+            Token {
+                token_type: Break, ..
+            },
+            rest @ ..,
+        ] => break_statement(rest),
         _ => expression_statement(tokens),
     }
+}
+
+fn break_statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
+    let (_, _tokens) = consume(
+        tokens,
+        TokenType::Semicolon,
+        "Expected semicolon after break",
+    )?;
+    Ok((Stmt::BreakStmt, tokens))
 }
 
 fn print_statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {

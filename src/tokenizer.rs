@@ -101,6 +101,7 @@ fn keyword(word: &str) -> Option<TokenType> {
         "true" => Some(TokenType::True),
         "var" => Some(TokenType::Var),
         "while" => Some(TokenType::While),
+        "break" => Some(TokenType::While),
         _ => None,
     }
 }

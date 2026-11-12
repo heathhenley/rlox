@@ -64,6 +64,7 @@ pub enum Stmt {
         condition: Expr,
         body: Box<Stmt>,
     },
+    BreakStmt,
 }
 
 #[cfg(test)]
