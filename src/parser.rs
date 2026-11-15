@@ -1,4 +1,5 @@
 use crate::ast::{Declaration, Expr, Literal, Stmt};
+use crate::checker;
 use crate::token::Token;
 use crate::token_type::TokenType;
 
@@ -41,6 +42,11 @@ pub fn parse(tokens: &[Token]) -> Result<(Vec<Declaration>, &[Token]), Vec<Parse
             Err(e) => errors.push(e),
         }
         rest = r;
+    }
+
+    // checking for things that were harder to check in line
+    if let Some(e) = checker::check(&statements).err() {
+        errors.push(e);
     }
     if errors.is_empty() {
         return Ok((statements, rest));
@@ -120,19 +126,22 @@ fn statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
             Token {
                 token_type: Break, ..
             },
-            rest @ ..,
-        ] => break_statement(rest),
+            ..,
+        ] => break_statement(tokens),
         _ => expression_statement(tokens),
     }
 }
 
 fn break_statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
-    let (_, _tokens) = consume(
+    let Some((t, tokens)) = tokens.split_first() else {
+        todo!()
+    };
+    let (_, tokens) = consume(
         tokens,
         TokenType::Semicolon,
         "Expected semicolon after break",
     )?;
-    Ok((Stmt::BreakStmt, tokens))
+    Ok((Stmt::BreakStmt { token: t.clone() }, tokens))
 }
 
 fn print_statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {

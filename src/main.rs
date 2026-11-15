@@ -5,6 +5,7 @@ use std::{
 };
 
 mod ast;
+mod checker;
 mod environment;
 mod errors;
 mod interpreter;
@@ -41,7 +42,7 @@ impl Lox {
         let (tokens, errs) = tokenize(source);
         self.had_error = !errs.is_empty();
         errs.into_iter().for_each(|e| eprintln!("[tokenizer] {e}"));
-        //tokens.iter().for_each(|t| println!("{t}"));
+        tokens.iter().for_each(|t| println!("{t}"));
 
         let program = match parser::parse(&tokens) {
             Ok((s, _)) => {
