@@ -166,16 +166,12 @@ fn if_statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
     )?;
     let (then_branch, rest) = statement(rest)?;
 
-    let Some((t, rest)) = rest.split_first() else {
-        unreachable!("unexpected end of tokens...")
+    let (else_branch, remaining) = if check(rest, TokenType::Else) {
+        let (branch, after) = statement(&rest[1..])?;
+        (Some(Box::new(branch)), after)
+    } else {
+        (None, rest)
     };
-    let mut else_branch = None;
-    let mut remaining = rest;
-    if t.token_type == TokenType::Else {
-        let (eb, rest) = statement(rest)?;
-        else_branch = Some(Box::new(eb));
-        remaining = rest;
-    }
     Ok((
         Stmt::IfStmt {
             condition,

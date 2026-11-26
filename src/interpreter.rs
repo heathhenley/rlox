@@ -15,14 +15,36 @@ pub enum Value {
     Nil,
 }
 
+enum Unwind {
+    Error(RuntimeError),
+    Break { line: usize },
+}
+
+impl From<RuntimeError> for Unwind {
+    fn from(error: RuntimeError) -> Self {
+        Self::Error(error)
+    }
+}
+
 pub fn interpret(program: &[Declaration], env: &mut Environment) -> Result<(), RuntimeError> {
+    match execute_decls(program, env) {
+        Ok(()) => Ok(()),
+        Err(Unwind::Break { line }) => Err(RuntimeError {
+            line: line,
+            msg: "Unexpected break!".to_string(),
+        }),
+        Err(Unwind::Error(e)) => Err(e),
+    }
+}
+
+fn execute_decls(program: &[Declaration], env: &mut Environment) -> Result<(), Unwind> {
     for decl in program {
         execute_decl(decl, env)?;
     }
     Ok(())
 }
 
-fn execute_decl(decl: &Declaration, env: &mut Environment) -> Result<(), RuntimeError> {
+fn execute_decl(decl: &Declaration, env: &mut Environment) -> Result<(), Unwind> {
     match decl {
         Declaration::VariableDecl { name, initializer } => {
             // TODO
@@ -41,7 +63,7 @@ fn execute_decl(decl: &Declaration, env: &mut Environment) -> Result<(), Runtime
     }
 }
 
-fn execute(stmt: &Stmt, env: &mut Environment) -> Result<(), RuntimeError> {
+fn execute(stmt: &Stmt, env: &mut Environment) -> Result<(), Unwind> {
     match stmt {
         Stmt::PrintStmt { expr } => {
             let v = evaluate(&expr, env)?;
@@ -57,7 +79,7 @@ fn execute(stmt: &Stmt, env: &mut Environment) -> Result<(), RuntimeError> {
             // TODO find a better / more rust fitting approach for environments/scope
             let outer = std::mem::take(env);
             let mut inner = Environment::new(Some(Box::new(outer)));
-            let res = interpret(declarations, &mut inner);
+            let res = execute_decls(declarations, &mut inner);
             // put it back
             *env = *inner
                 .enclosing
@@ -74,20 +96,24 @@ fn execute(stmt: &Stmt, env: &mut Environment) -> Result<(), RuntimeError> {
         } => {
             let mut res = Ok(());
             if is_truthy(&evaluate(condition, env)?) {
-                res = interpret(&[Declaration::Stmt(then_branch.as_ref().clone())], env);
+                res = execute(then_branch, env);
             } else if let Some(else_branch) = else_branch {
-                res = interpret(&[Declaration::Stmt(else_branch.as_ref().clone())], env);
+                res = execute(else_branch, env);
             };
             res?;
             Ok(())
         }
         Stmt::WhileStmt { condition, body } => {
             while is_truthy(&evaluate(condition, env)?) {
-                execute(body, env)?;
+                match execute(body, env) {
+                    Ok(()) => {}
+                    Err(Unwind::Break { .. }) => break,
+                    Err(e) => return Err(e),
+                }
             }
             Ok(())
         }
-        Stmt::BreakStmt { .. } => todo!("not done yet"),
+        Stmt::BreakStmt { token } => Err(Unwind::Break { line: token.line }),
     }
 }
 
