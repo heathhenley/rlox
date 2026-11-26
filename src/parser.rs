@@ -134,7 +134,7 @@ fn statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
 
 fn break_statement(tokens: &[Token]) -> Result<(Stmt, &[Token]), ParseError> {
     let Some((t, tokens)) = tokens.split_first() else {
-        todo!()
+        unreachable!("statement already matched break and has an eof at least")
     };
     let (_, tokens) = consume(
         tokens,
