@@ -47,8 +47,6 @@ fn execute_decls(program: &[Declaration], env: &mut Environment) -> Result<(), U
 fn execute_decl(decl: &Declaration, env: &mut Environment) -> Result<(), Unwind> {
     match decl {
         Declaration::VariableDecl { name, initializer } => {
-            // TODO
-            // if init is set evaluate, get value
             let value = match initializer {
                 Some(expr) => evaluate(expr, env)?,
                 None => Value::Nil,
