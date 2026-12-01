@@ -146,6 +146,7 @@ fn numbers(left: &Value, right: &Value, op: &Token) -> Result<(f64, f64), Runtim
 
 fn evaluate(expr: &Expr, env: &mut Environment) -> Result<Value, RuntimeError> {
     match expr {
+        Expr::Call { .. } => todo!(),
         Expr::Variable { name } => env.get(name),
         Expr::Assign {
             name,

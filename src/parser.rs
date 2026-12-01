@@ -464,8 +464,56 @@ fn unary(tokens: &[Token]) -> ParseResult<'_> {
                 rest,
             ))
         }
-        _ => primary(tokens),
+        _ => call(tokens),
     }
+}
+
+fn call(tokens: &[Token]) -> ParseResult<'_> {
+    let (mut expr, mut tokens) = primary(tokens)?;
+
+    // note: loop is for later (properties on objects) according to book
+    loop {
+        match tokens {
+            [
+                Token {
+                    token_type: TokenType::LeftParen,
+                    ..
+                },
+                rest @ ..,
+            ] => {
+                // finish call
+                (expr, tokens) = finish_call(expr, rest)?;
+            }
+            _ => break,
+        }
+    }
+    Ok((expr, tokens))
+}
+
+fn finish_call(callee: Expr, tokens: &[Token]) -> ParseResult<'_> {
+    let mut args = Vec::new();
+    let mut tokens = tokens;
+    let mut expr;
+    if !check(tokens, TokenType::RightParen) {
+        loop {
+            (expr, tokens) = expression(tokens)?;
+            args.push(expr);
+            if check(tokens, TokenType::Comma) {
+                tokens = &tokens[1..];
+            } else {
+                break;
+            }
+        }
+    }
+    let (paren, tokens) = consume(tokens, TokenType::RightParen, "Expect ')' after arguments.")?;
+    Ok((
+        Expr::Call {
+            callee: Box::new(callee),
+            paren,
+            arguments: args,
+        },
+        tokens,
+    ))
 }
 
 fn error(token: &Token, msg: &str) -> ParseError {
